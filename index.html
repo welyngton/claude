@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>IDE Escola de IA</title>
+  <meta name="description" content="IDE educativa inspirada no Claude Code: veja por dentro como funcionam prompt, system prompt, harness, contexto, memória, CLAUDE.md, skills, plugins, hooks, MCP, subagentes e SDD. Roda 100% no navegador.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23d97757'/%3E%3Cpath d='M9 11l6 5-6 5M17 22h7' stroke='white' stroke-width='2.6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body data-view="side">
+  <header class="topbar">
+    <div class="brand"><span class="logo" aria-hidden="true">&gt;_</span> IDE Escola de IA <span class="muted small hide-sm">· inspirada no Claude Code</span></div>
+    <div class="top-actions">
+      <span id="progress" class="muted small hide-sm"></span>
+      <button id="modePill" class="pill sim" title="Trocar modo">Simulado</button>
+      <button id="resetBtn" class="btn ghost hide-sm">Restaurar projeto</button>
+      <button id="settingsBtn" class="btn ghost" aria-label="Configurações">⚙</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <nav class="activity" aria-label="Painéis">
+      <button class="on" data-side="aulas" title="Aulas" aria-label="Aulas">🎓</button>
+      <button data-side="arquivos" title="Arquivos" aria-label="Arquivos">📁</button>
+    </nav>
+
+    <aside class="sidebar">
+      <div class="side-switch"><button class="on" data-side="aulas">🎓 Aulas</button><button data-side="arquivos">📁 Arquivos</button></div>
+      <div id="lessons" class="scroll"></div>
+      <div id="explorer" class="scroll" hidden></div>
+    </aside>
+
+    <main class="center">
+      <div id="tabs" class="tabs" role="tablist"></div>
+      <div id="editorInfo" class="editor-info"></div>
+      <div id="editorWarn" class="editor-warn" hidden></div>
+      <div class="editor-wrap">
+        <pre id="gutter" class="gutter" aria-hidden="true"></pre>
+        <textarea id="editor" spellcheck="false" aria-label="Editor de código"></textarea>
+      </div>
+      <section class="terminal" aria-label="Terminal">
+        <div class="term-head"><b>Terminal</b><span class="muted small hide-sm">ferramentas, hooks e testes aparecem aqui</span><span class="grow"></span>
+          <button id="runTests" class="btn small">▶ npm test</button><button id="clearTerm" class="btn small ghost">limpar</button></div>
+        <div id="termOut" class="term-out"></div>
+        <div class="term-in"><span>$</span><input id="termIn" autocomplete="off" spellcheck="false" placeholder="npm test" aria-label="Comando do terminal"></div>
+      </section>
+    </main>
+
+    <section class="claude" aria-label="Claude">
+      <div class="ptabs" role="tablist">
+        <button class="ptab on" data-panel="chat">Chat</button>
+        <button class="ptab" data-panel="contexto">Contexto</button>
+        <button class="ptab" data-panel="harness">Harness</button>
+        <button class="ptab" data-panel="requisicao">Requisição</button>
+      </div>
+
+      <div id="pane-chat" class="pane chat">
+        <div id="transcript" class="transcript"></div>
+        <div id="ctxMini" class="ctx-mini" data-panel="contexto" title="Ver contexto"></div>
+        <form id="composer" class="composer">
+          <div id="hint" class="hint" hidden></div>
+          <textarea id="prompt" rows="1" placeholder="Peça algo ao Claude… ( / comandos · # memória )" aria-label="Mensagem para o Claude"></textarea>
+          <button id="send" class="btn primary" type="submit">Enviar</button>
+        </form>
+      </div>
+
+      <div id="pane-contexto" class="pane scroll" hidden></div>
+
+      <div id="pane-harness" class="pane scroll" hidden>
+        <div class="pad">
+          <h3>Loop do agente</h3>
+          <p class="small muted">O harness é o programa em volta do modelo. Mande uma mensagem e acompanhe as etapas acendendo.</p>
+          <ol id="flow" class="flow"></ol>
+          <div id="loopIter" class="small muted"></div>
+          <h3>Hooks configurados</h3>
+          <ul id="hooksList" class="plain"></ul>
+          <h3>Permissões</h3>
+          <ul id="permsList" class="plain"></ul>
+          <p class="small muted">Vêm de <code>.claude/settings.json</code> e dos plugins habilitados.</p>
+        </div>
+      </div>
+
+      <div id="pane-requisicao" class="pane scroll" hidden>
+        <div class="pad">
+          <div class="row between"><h3>Corpo da requisição</h3><button id="copyReq" class="btn small">Copiar</button></div>
+          <p id="reqInfo" class="small muted"></p>
+          <pre id="reqJson" class="req"></pre>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <nav class="mnav" aria-label="Navegação">
+    <button data-pane="side" class="on">🎓 Aprender</button>
+    <button data-pane="editor">📝 Editor</button>
+    <button data-pane="claude">✳ Claude</button>
+  </nav>
+
+  <dialog id="settingsDlg">
+    <form id="settingsForm" method="dialog">
+      <h3>Configurações</h3>
+      <label>Modo do modelo
+        <select id="setMode">
+          <option value="sim">Simulado (grátis, sem internet)</option>
+          <option value="api">API da Anthropic (sua chave)</option>
+        </select>
+      </label>
+      <label>Chave da API
+        <input id="setKey" type="password" autocomplete="off" placeholder="sk-ant-…">
+      </label>
+      <label class="check"><input id="setRemember" type="checkbox"> Lembrar a chave neste navegador</label>
+      <p class="small muted">A chave fica só no seu navegador e é enviada apenas para api.anthropic.com. Sem "lembrar", ela some quando você fecha a aba. O uso é cobrado na sua conta.</p>
+      <label>Modelo
+        <select id="setModel">
+          <option value="claude-opus-5-5">Claude Opus 5.5</option>
+          <option value="claude-sonnet-5-5">Claude Sonnet 5.5</option>
+          <option value="claude-haiku-5-5">Claude Haiku 5.5</option>
+          <option value="outro">Outro…</option>
+        </select>
+      </label>
+      <input id="setModelCustom" placeholder="id do modelo" hidden>
+      <p id="usage" class="small muted"></p>
+      <div class="row end">
+        <button class="btn" value="cancel">Cancelar</button>
+        <button class="btn primary" value="ok">Salvar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script type="module" src="assets/js/app.js"></script>
+</body>
+</html>
